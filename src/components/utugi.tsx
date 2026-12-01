@@ -25,7 +25,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import utugiLogo from "@/assets/utugi-header-logo.png.asset.json";
+import { supabase } from "@/integrations/supabase/client";
 import type { AccountId, AuthMode, ServiceId } from "@/lib/utugi-search";
+import { buildSignupProfileMetadata, normalizeKenyanPhone } from "@/lib/utugi-profile";
 
 interface ServiceOption {
   id: ServiceId;
@@ -76,6 +78,32 @@ const accountOptions: AccountOption[] = [
     icon: UsersRound,
   },
 ];
+
+interface SavedProfile {
+  fullName: string | null;
+  accountType: AccountId;
+  identifier: string | null;
+}
+
+async function readUserProfile(userId: string) {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("full_name, account_type")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+  if (data.account_type !== "personal" && data.account_type !== "family") {
+    throw new Error("The saved account type is invalid.");
+  }
+  const accountType: AccountId = data.account_type === "family" ? "family" : "personal";
+
+  return {
+    fullName: data.full_name,
+    accountType,
+  };
+}
 
 interface SelectionContextValue {
   service: ServiceId | null;
@@ -340,11 +368,38 @@ export function AuthPage({ service, account, initialMode, onBack }: AuthPageProp
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [signedInProfile, setSignedInProfile] = useState<SavedProfile | null>(null);
 
   useEffect(() => {
     setMode(initialMode);
     setRegistrationAccount(account);
   }, [account, initialMode]);
+
+  useEffect(() => {
+    let active = true;
+    const restoreProfile = async () => {
+      const { data, error: authError } = await supabase.auth.getUser();
+      if (!active || authError || !data.user) return;
+
+      try {
+        const profile = await readUserProfile(data.user.id);
+        if (active && profile) {
+          setSignedInProfile({
+            ...profile,
+            identifier: data.user.email ?? data.user.phone ?? null,
+          });
+        }
+      } catch {
+        if (active) setError("Your saved profile couldn’t be loaded. Please try again.");
+      }
+    };
+
+    void restoreProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedService = serviceOptions.find((option) => option.id === service);
   const selectedAccount = accountOptions.find((option) => option.id === account);
@@ -368,58 +423,164 @@ export function AuthPage({ service, account, initialMode, onBack }: AuthPageProp
     setOtp("");
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const showSignedInProfile = async (userId: string, identifier: string | null) => {
+    const profile = await readUserProfile(userId);
+    if (!profile) {
+      setError("Your account is signed in, but its saved profile isn’t available yet.");
+      return;
+    }
+    setSignedInProfile({ ...profile, identifier });
+    setNotice(`Welcome${profile.fullName ? `, ${profile.fullName}` : " back"}. Your ${profile.accountType} profile is saved.`);
+  };
+
+  const handleSignOut = async () => {
+    setBusy(true);
+    const { error: signOutError } = await supabase.auth.signOut();
+    setBusy(false);
+    if (signOutError) {
+      setError("We couldn’t sign you out. Please try again.");
+      return;
+    }
+    setSignedInProfile(null);
+    setNotice("You’re signed out.");
+  };
+
+  const handleForgotPassword = async () => {
+    setError("");
+    setNotice("");
+    if (!email.trim() || !email.includes("@")) {
+      setError("Enter your email address to request a reset link.");
+      return;
+    }
+
+    setBusy(true);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setBusy(false);
+    setNotice(resetError
+      ? "We couldn’t send a reset link. Check the email address and try again."
+      : "If an account uses that email, a password reset link is on its way.");
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setNotice("");
 
-    if (mode === "create-account" && !registrationAccount) {
+    const accountType = registrationAccount ?? account;
+    if (mode === "create-account" && !accountType) {
       setError("Choose a personal or family account to continue.");
+      return;
+    }
+    if (mode === "create-account" && !fullName.trim()) {
+      setError("Enter your full name.");
       return;
     }
 
     if (method === "phone") {
-      if (!phone.trim() || phone.replace(/\D/g, "").length < 9) {
+      const normalizedPhone = normalizeKenyanPhone(phone);
+      if (!normalizedPhone) {
         setError("Enter a valid phone number to continue.");
         return;
       }
-      if (!otpReady) {
-        setOtpReady(true);
-        setNotice("Phone verification is not connected yet. No code was sent.");
-        return;
-      }
-      if (!/^\d{6}$/.test(otp)) {
+      if (otpReady && !/^\d{6}$/.test(otp)) {
         setError("Enter the 6-digit verification code.");
         return;
       }
+
+      setBusy(true);
+      try {
+        if (!otpReady) {
+          const options = mode === "create-account"
+            ? { shouldCreateUser: true, data: buildSignupProfileMetadata(fullName, accountType ?? "personal") }
+            : { shouldCreateUser: false };
+          const { error: otpError } = await supabase.auth.signInWithOtp({ phone: normalizedPhone, options });
+          if (otpError) {
+            setError("We couldn’t send a code. Phone sign-in may need SMS delivery setup.");
+            return;
+          }
+          setOtpReady(true);
+          setNotice("A verification code was sent by text.");
+          return;
+        }
+
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          phone: normalizedPhone,
+          token: otp,
+          type: "sms",
+        });
+        if (verifyError) {
+          setError("That code couldn’t be verified. Check it and try again.");
+          return;
+        }
+        if (data.user) {
+          await showSignedInProfile(data.user.id, data.user.phone ?? normalizedPhone);
+        }
+      } catch {
+        setError("We couldn’t complete phone sign-in. Please try again.");
+      } finally {
+        setBusy(false);
+      }
+      return;
     }
 
-    if (method === "email") {
-      if (!email.trim() || !email.includes("@")) {
-        setError("Enter a valid email address.");
+    if (!email.trim() || !email.includes("@")) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!password) {
+      setError("Enter your password to continue.");
+      return;
+    }
+    if (mode === "create-account") {
+      if (password.length < 8) {
+        setError("Your password must be at least 8 characters.");
         return;
       }
-      if (!password) {
-        setError("Enter your password to continue.");
+      if (password !== confirmPassword) {
+        setError("Your passwords do not match.");
         return;
-      }
-      if (mode === "create-account") {
-        if (!fullName.trim()) {
-          setError("Enter your full name.");
-          return;
-        }
-        if (password.length < 8) {
-          setError("Your password must be at least 8 characters.");
-          return;
-        }
-        if (password !== confirmPassword) {
-          setError("Your passwords do not match.");
-          return;
-        }
       }
     }
 
-    setNotice("Authentication is not connected yet. Your details were not submitted.");
+    setBusy(true);
+    try {
+      if (mode === "sign-in") {
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInError) {
+          setError("That email and password don’t match an account.");
+          return;
+        }
+        if (data.user) await showSignedInProfile(data.user.id, data.user.email ?? null);
+        return;
+      }
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: buildSignupProfileMetadata(fullName, accountType ?? "personal"),
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (signUpError) {
+        setError("We couldn’t create your account with those details. Please check them and try again.");
+        return;
+      }
+      if (data.session && data.user) {
+        await showSignedInProfile(data.user.id, data.user.email ?? null);
+      } else {
+        setNotice("Check your email for a confirmation link. Then return here to sign in.");
+      }
+    } catch {
+      setError("We couldn’t complete that request. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -438,6 +599,16 @@ export function AuthPage({ service, account, initialMode, onBack }: AuthPageProp
           <div className="auth-trust"><LockKeyhole size={17} /><span>Your service and account choices are saved on this device.</span></div>
         </div>
         <div className="auth-card">
+          {signedInProfile && (
+            <div className="profile-summary">
+              <div className="profile-summary__copy">
+                <strong>{signedInProfile.fullName ?? "Utugi account"}</strong>
+                <span>{signedInProfile.accountType === "family" ? "Family care space" : "Personal care space"}</span>
+                {signedInProfile.identifier && <small>{signedInProfile.identifier}</small>}
+              </div>
+              <Button type="button" variant="outline" onClick={() => void handleSignOut()} disabled={busy}>Sign out</Button>
+            </div>
+          )}
           <div className="auth-tabs" role="tablist" aria-label="Account access">
             <Button type="button" role="tab" aria-selected={mode === "sign-in"} className={mode === "sign-in" ? "is-active" : ""} variant="ghost" onClick={() => changeMode("sign-in")}>Sign in</Button>
             <Button type="button" role="tab" aria-selected={mode === "create-account"} className={mode === "create-account" ? "is-active" : ""} variant="ghost" onClick={() => changeMode("create-account")}>Create account</Button>
@@ -468,37 +639,40 @@ export function AuthPage({ service, account, initialMode, onBack }: AuthPageProp
               </div>
             </fieldset>
           )}
-          <form onSubmit={handleSubmit} noValidate>
+          <form className="auth-form form-stack" onSubmit={handleSubmit} noValidate>
+            {mode === "create-account" && (
+              <div className="field-group">
+                <Label className="field-label" htmlFor="full-name">Full name</Label>
+                <Input id="full-name" type="text" autoComplete="name" placeholder="e.g. Amina Wanjiku" value={fullName} onChange={(event) => setFullName(event.target.value)} />
+              </div>
+            )}
             {method === "phone" ? (
-              <div className="form-stack">
-                <div className="field-group">
-                  <Label className="field-label" htmlFor="phone">Phone number</Label>
-                  <div className="phone-input">
-                    <div className="country-code"><span>KE</span><strong>+254</strong><ChevronDown size={15} /></div>
-                    <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="7XX XXX XXX" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                  </div>
-                  <span className="field-hint">We’ll use this number for your verification code.</span>
+              <div className="field-group">
+                <Label className="field-label" htmlFor="phone">Phone number</Label>
+                <div className="phone-input">
+                  <div className="country-code"><span>KE</span><strong>+254</strong><ChevronDown size={15} /></div>
+                  <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="7XX XXX XXX" value={phone} onChange={(event) => setPhone(event.target.value)} />
                 </div>
+                <span className="field-hint">We’ll use this number for your verification code.</span>
                 {otpReady && (
                   <div className="field-group otp-group">
                     <Label className="field-label" htmlFor="otp">Verification code</Label>
                     <Input id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="Enter 6 digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))} />
-                    <span className="field-hint">SMS delivery is not set up yet.</span>
+                    <span className="field-hint">Enter the code sent to your phone.</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="form-stack">
-                {mode === "create-account" && <div className="field-group"><Label className="field-label" htmlFor="full-name">Full name</Label><Input id="full-name" type="text" autoComplete="name" placeholder="e.g. Amina Wanjiku" value={fullName} onChange={(event) => setFullName(event.target.value)} /></div>}
+              <>
                 <div className="field-group"><Label className="field-label" htmlFor="email">Email address</Label><div className="input-with-icon"><Mail size={17} /><Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /></div></div>
                 <div className="field-group"><Label className="field-label" htmlFor="password">Password</Label><div className="password-input"><Input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "sign-in" ? "current-password" : "new-password"} placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} /><Button className="password-toggle" type="button" variant="ghost" size="icon" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</Button></div></div>
                 {mode === "create-account" && <div className="field-group"><Label className="field-label" htmlFor="confirm-password">Confirm password</Label><div className="password-input"><Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" placeholder="Repeat your password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /><Button className="password-toggle" type="button" variant="ghost" size="icon" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide password" : "Show password"}>{showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}</Button></div></div>}
-                {mode === "sign-in" && <Button className="forgot-link" type="button" variant="link" onClick={() => setNotice("Password recovery will be available once authentication is connected.")}>Forgot password?</Button>}
-              </div>
+                {mode === "sign-in" && <Button className="forgot-link" type="button" variant="link" onClick={() => void handleForgotPassword()} disabled={busy}>Forgot password?</Button>}
+              </>
             )}
             {error && <div className="form-message form-message--error" role="alert">{error}</div>}
             {notice && <div className="form-message form-message--notice" role="status">{notice}</div>}
-            <Button className="primary-button auth-submit" type="submit" variant="default">{method === "phone" && !otpReady ? "Continue with phone" : mode === "sign-in" ? "Sign in" : "Create account"}<ArrowRight size={18} /></Button>
+            <Button className="primary-button auth-submit" type="submit" variant="default" disabled={busy}>{busy ? "Please wait…" : method === "phone" && !otpReady ? "Continue with phone" : mode === "sign-in" ? "Sign in" : "Create account"}<ArrowRight size={18} /></Button>
           </form>
           <p className="auth-footnote"><ShieldCheck size={15} /> Your information stays private and is only used to help arrange care.</p>
         </div>

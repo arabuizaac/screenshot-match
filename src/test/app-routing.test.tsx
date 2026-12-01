@@ -19,7 +19,7 @@ describe("App routing", () => {
   it("matches each Utugi onboarding page", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-    for (const path of ["/choose-account", "/auth"]) {
+    for (const path of ["/choose-account", "/auth", "/reset-password"]) {
       const matches = router.matchRoutes(path);
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
     }

@@ -31,4 +31,4 @@ use the editor.
 
 ## Project architecture
 
-- Keep Utugi onboarding in file-based `/`, `/choose-account`, and `/auth` routes, share the brand shell and selection state, and persist the selected service/account in local storage plus route search so refresh and browser navigation retain context.
+- Keep Utugi in file-based `/`, `/choose-account`, `/auth`, and public `/reset-password` routes; share the brand shell and selection state, persist service/account in local storage and route search, and keep profile metadata/phone normalization in a pure helper so recovery stays public and choices survive refresh/history.

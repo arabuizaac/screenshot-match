@@ -1141,6 +1141,67 @@
   color: var(--utugi-green);
 }
 
+.auth-form {
+  display: grid;
+  gap: 15px;
+}
+
+.profile-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 17px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-summary__copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.profile-summary__copy strong {
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.profile-summary__copy span,
+.profile-summary__copy small {
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.reset-password-wrap {
+  max-width: 560px;
+  margin: 52px auto 0;
+}
+
+.reset-password-card {
+  min-height: 220px;
+}
+
+.reset-password-state h1,
+.reset-password-card .auth-card__heading h1 {
+  margin: 12px 0 8px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.reset-password-state p,
+.reset-password-card .auth-card__heading p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.reset-password-page .auth-submit {
+  margin-top: 4px;
+}
+
 .site-footer {
   display: flex;
   align-items: center;
@@ -1346,6 +1407,14 @@
 
   .auth-card {
     padding: 18px 14px;
+  }
+
+  .reset-password-wrap {
+    margin-top: 32px;
+  }
+
+  .profile-summary {
+    align-items: flex-start;
   }
 
   .account-type-options {
