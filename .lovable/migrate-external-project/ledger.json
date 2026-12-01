@@ -1,0 +1,104 @@
+{
+  "source": "code-archive",
+  "artifact": "utugihomehelchcare.zip",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "React/Vite single-page app with homecare service selection, personal/family account selection, sign-in and create-account screens",
+      "outcome": "Migrate the complete existing experience into the TanStack Start app without adding out-of-scope booking or dashboard features",
+      "status": "verified",
+      "next_action": "The migrated pages, saved selection flow, and responsive presentation are verified in the preview."
+    },
+    {
+      "capability": "schema",
+      "source": "No schema or database files; the Supabase package is unused in application code",
+      "outcome": "No source schema to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "records",
+      "source": "No source database or record export detected",
+      "outcome": "No existing application records to import",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "auth identities",
+      "source": "Sign-in and registration are UI-only; authService returns a not-connected result, and no existing users were found",
+      "outcome": "Create new Lovable Cloud authentication; no legacy accounts are available to migrate",
+      "status": "pending",
+      "next_action": "Await the profile-storage choice, then enable Cloud and implement and verify new account access; no legacy accounts were found."
+    },
+    {
+      "capability": "authorization",
+      "source": "No roles or protected data access found; service/account selections are stored locally",
+      "outcome": "Preserve the public onboarding flow; no legacy permissions to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "Supplied Utugi header logo PNG",
+      "outcome": "Preserve the original logo as an app asset",
+      "status": "verified",
+      "next_action": "The supplied Utugi logo is stored as a project asset and renders in the preview."
+    },
+    {
+      "capability": "external providers",
+      "source": "No active external provider call sites detected; phone OTP is a UI stub only",
+      "outcome": "No existing provider connection to retain; SMS sending may require configuration for live phone OTP",
+      "status": "pending",
+      "next_action": "Configure and verify an SMS sender before enabling live phone-code sign-in; no SMS provider was included in the archive."
+    },
+    {
+      "capability": "public endpoints",
+      "source": "No public API routes found",
+      "outcome": "None to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "callbacks",
+      "source": "No callbacks found",
+      "outcome": "None to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "webhooks",
+      "source": "No webhooks found",
+      "outcome": "None to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "schedules",
+      "source": "No scheduled jobs found",
+      "outcome": "None to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "secrets",
+      "source": "No application environment variables or secret usage found",
+      "outcome": "None to migrate",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "cutover",
+      "source": "No existing production integrations or database endpoints found",
+      "outcome": "No external cutover actions detected",
+      "status": "not_applicable",
+      "next_action": "None."
+    },
+    {
+      "capability": "verification",
+      "source": "No source production auth flow exists to validate",
+      "outcome": "Verify migrated pages and any newly enabled account flow in the preview",
+      "status": "pending",
+      "next_action": "Verify real email account creation/sign-in and SMS code delivery after the profile choice and provider setup."
+    }
+  ]
+}

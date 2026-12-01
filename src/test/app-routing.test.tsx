@@ -3,6 +3,7 @@ import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
+import { parseOnboardingSearch } from "@/lib/utugi-search";
 
 // Match routes without running loaders or rendering: loaders may need a server or
 // network the test run lacks, and jsdom never loads the stylesheets React waits on.
@@ -13,5 +14,26 @@ describe("App routing", () => {
     const matches = router.matchRoutes("/");
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  });
+
+  it("matches each Utugi onboarding page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    for (const path of ["/choose-account", "/auth"]) {
+      const matches = router.matchRoutes(path);
+      expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    }
+  });
+
+  it("preserves supported service, account, and sign-in choices in route search", () => {
+    expect(parseOnboardingSearch({ service: "care", account: "family", mode: "sign-in" })).toEqual({
+      service: "care",
+      account: "family",
+      mode: "sign-in",
+    });
+  });
+
+  it("drops unsupported onboarding search values", () => {
+    expect(parseOnboardingSearch({ service: "unknown", account: "admin", mode: "magic" })).toEqual({});
   });
 });

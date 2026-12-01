@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+
+- Keep Utugi onboarding in file-based `/`, `/choose-account`, and `/auth` routes, share the brand shell and selection state, and persist the selected service/account in local storage plus route search so refresh and browser navigation retain context.
