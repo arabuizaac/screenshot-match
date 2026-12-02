@@ -203,8 +203,9 @@
 
 .brand-mark {
   display: inline-flex;
-  width: 146px;
+  width: 156px;
   height: 54px;
+  flex: 0 0 156px;
   align-items: center;
 }
 
@@ -212,6 +213,7 @@
   display: block;
   width: 100%;
   height: auto;
+  flex-shrink: 0;
   object-fit: contain;
 }
 
@@ -1295,7 +1297,8 @@
   }
 
   .brand-mark {
-    width: 122px;
+    width: 130px;
+    flex-basis: 130px;
   }
 
   .home-page {

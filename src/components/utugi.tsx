@@ -24,7 +24,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import utugiLogo from "@/assets/utugi-header-logo.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import type { AccountId, AuthMode, ServiceId } from "@/lib/utugi-search";
 import { buildSignupProfileMetadata, normalizeKenyanPhone } from "@/lib/utugi-profile";
@@ -178,7 +177,7 @@ export function UtugiHeader() {
   return (
     <header className="site-header">
       <Link to="/" className="brand-mark" aria-label="Utugi home">
-        <img src={utugiLogo.url} alt="Utugi" />
+        <img src="/images/utugi-header-logo.png" alt="Utugi" />
       </Link>
       <div className="header-actions">
         <Button
