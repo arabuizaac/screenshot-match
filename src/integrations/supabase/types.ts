@@ -14,6 +14,103 @@ export type Database = {
   }
   public: {
     Tables: {
+      care_requests: {
+        Row: {
+          care_type: string
+          county: string
+          created_at: string
+          currency: string
+          directions: string | null
+          duration_hours: number
+          estimated_cost: number
+          id: string
+          instructions: string | null
+          latitude: number | null
+          longitude: number | null
+          neighborhood: string
+          provider_category: string
+          provider_id: string
+          provider_is_demo: boolean
+          provider_name: string
+          provider_responded_at: string | null
+          rate_amount: number
+          rate_unit: string
+          recipient_name: string | null
+          recipient_relation: string
+          response_deadline_at: string
+          scheduled_for: string | null
+          status: string
+          street: string | null
+          timing: string
+          town: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          care_type: string
+          county: string
+          created_at?: string
+          currency?: string
+          directions?: string | null
+          duration_hours: number
+          estimated_cost: number
+          id?: string
+          instructions?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          neighborhood: string
+          provider_category: string
+          provider_id: string
+          provider_is_demo?: boolean
+          provider_name: string
+          provider_responded_at?: string | null
+          rate_amount: number
+          rate_unit?: string
+          recipient_name?: string | null
+          recipient_relation: string
+          response_deadline_at?: string
+          scheduled_for?: string | null
+          status?: string
+          street?: string | null
+          timing: string
+          town: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          care_type?: string
+          county?: string
+          created_at?: string
+          currency?: string
+          directions?: string | null
+          duration_hours?: number
+          estimated_cost?: number
+          id?: string
+          instructions?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          neighborhood?: string
+          provider_category?: string
+          provider_id?: string
+          provider_is_demo?: boolean
+          provider_name?: string
+          provider_responded_at?: string | null
+          rate_amount?: number
+          rate_unit?: string
+          recipient_name?: string | null
+          recipient_relation?: string
+          response_deadline_at?: string
+          scheduled_for?: string | null
+          status?: string
+          street?: string | null
+          timing?: string
+          town?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_type: string
@@ -41,7 +138,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cancel_own_care_request: {
+        Args: { _request_id: string }
+        Returns: string
+      }
+      expire_own_care_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      respond_to_demo_care_request: {
+        Args: { _accept: boolean; _request_id: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

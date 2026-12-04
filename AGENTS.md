@@ -33,3 +33,4 @@ use the editor.
 
 - Keep Utugi in file-based `/`, `/choose-account`, `/auth`, and public `/reset-password` routes; share the brand shell and selection state, persist service/account in local storage and route search, and keep profile metadata/phone normalization in a pure helper so recovery stays public and choices survive refresh/history.
 - Keep production-critical static brand images in `public/` and reference them with root-relative paths, because host-specific asset URLs are not portable across deployments.
+- Keep signed-in customer journeys under `_authenticated`; persist care requests with owner-only access, and clearly label demonstration professionals until genuine provider accounts and records are connected.
